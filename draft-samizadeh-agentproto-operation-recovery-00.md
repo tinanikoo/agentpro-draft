@@ -1,86 +1,8 @@
----
-title: Dialog Continuity and Operation Recovery Across Agent Protocol Boundaries
-abbrev: Cross-Protocol Dialog Recovery
+# Dialog Continuity and Operation Recovery Across Agent Protocol Boundaries
 docname: draft-samizadeh-agentproto-operation-recovery-00
-cat: info
-wg: Agent Communication Protocols
-ipr: trust200902
-submissiontype: IETF
-kw: [agent communication, dialog continuity, mediator recovery, interoperability]
-stand_alone: yes
-pi: [toc, sortrefs, symrefs]
-author:
-  - ins: T. Samizadeh
-    name: Tina Samizadeh
-    org: fortiss GmbH
-    street: Guerickestr. 25
-    city: Munich
-    code: '80805'
-    country: Germany
-    email: samizadeh@fortiss.org
-normative:
-  RFC2119:
-  RFC8174:
-informative:
-  RFC9110:
-  RFC9111:
-  RFC7662:
-  RFC9000:
-  RFC8693:
-  RFC9700:
-  I-D.ietf-agentproto-usecases-requirements:
-  I-D.manyfolks-agentproto-arch:
-  I-D.elekula-agentproto-linked-dialog:
-  I-D.schrock-agent-operation-continuity:
-  I-D.ding-agentproto-verif-exec-contr-reqs:
-  I-D.mpsb-agntcy-slim:
-  A2A:
-    title: Agent2Agent Protocol Specification, Version 1.0
-    target: https://a2a-protocol.org/v1.0.0/specification/
-  MCP:
-    title: Model Context Protocol, Revision 2026-07-28, Changelog
-    target: https://modelcontextprotocol.io/specification/2026-07-28/changelog
-    date: 2026-07-28
-  MCP-Transport:
-    title: Model Context Protocol, Revision 2025-11-25, Transport Resumability and Redelivery
-    target: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#resumability-and-redelivery
-    date: 2025-11-25
-  Garg-2026:
-    title: "Re: Revised architecture draft: draft-manyfolks-agentproto-arch-01"
-    author:
-      - ins: A. Garg
-        name: Arjun Garg
-    date: 2026-12-19
-    target: https://mailarchive.ietf.org/arch/msg/agentproto/MTArCTcnFKzRiNwbhQjkQmbBsEQ/
-  Bu-2026:
-    title: "Re: Revised architecture draft: draft-manyfolks-agentproto-arch-01"
-    author:
-      - ins: S. Bu
-        name: Songbo Bu
-    date: 2026-12-24
-    target: https://mailarchive.ietf.org/arch/msg/agentproto/moTp3ndILMKsKbvkvefwV7adOOU/
-  Akhtanin-2026:
-    title: "Re: Revised architecture draft: draft-manyfolks-agentproto-arch-01"
-    author:
-      - ins: A. Akhtanin
-        name: Andrii Akhtanin
-    date: 2026-12-28
-    target: https://mailarchive.ietf.org/arch/msg/agentproto/SBKTz7rSspqxRr-WjI_pTimIAZg/
-  Elekula-2026:
-    title: AGENTPROTO mailing list discussion of independent agents and conflicting commitments
-    author:
-      - ins: Elekula
-    date: 2026-12-27
-    target: https://mailarchive.ietf.org/arch/msg/agentproto/jbw_Pkge6ZwVZBNhYYrDnLcQC2c/
-  Idempotency-Key:
-    title: The Idempotency-Key HTTP Header Field
-    target: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
-    rc: Work in Progress, Internet-Draft
---- abstract
+## Abstract
 
 An agentic dialog may cross several protocol and administrative boundaries through a mediator. Following a mediator failure, the upstream dialog can be recovered while the original downstream dialog cannot be recovered or verified. The distinction between continuing the original downstream dialog and establishing a related successor dialog is important for communicating the extent of recovery. This document examines that distinction using A2A, the Model Context Protocol (MCP), and Secure Low-Latency Interactive Messaging (SLIM). It presents an industrial maintenance use case, identifies the information needed to characterize continuity across a protocol translation boundary, and separates dialog continuity from authorization to access previous messages and evidence of an external operation outcome. This document is intended as informational input to the Agent Communication Protocols architecture. It defines no new protocol or application-level execution guarantee.
-
---- middle
 
 # Introduction
 
