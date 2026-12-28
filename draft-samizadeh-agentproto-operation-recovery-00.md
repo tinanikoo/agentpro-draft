@@ -2,17 +2,25 @@
 title: Dialog Continuity and Operation Recovery Across Agent Protocol Boundaries
 abbrev: Cross-Protocol Dialog Recovery
 docname: draft-samizadeh-agentproto-operation-recovery-00
-category: info
+cat: info
+wg: Agent Communication Protocols
 ipr: trust200902
 submissiontype: IETF
-keyword: [agent communication, dialog continuity, mediator recovery, interoperability]
+kw: [agent communication, dialog continuity, mediator recovery, interoperability]
 stand_alone: yes
 pi: [toc, sortrefs, symrefs]
 author:
   - ins: T. Samizadeh
     name: Tina Samizadeh
-    organization: fortiss
+    org: fortiss GmbH
+    street: Guerickestr. 25
+    city: Munich
+    code: '80805'
     country: Germany
+    email: samizadeh@fortiss.org
+normative:
+  RFC2119:
+  RFC8174:
 informative:
   RFC9110:
   RFC9111:
@@ -26,6 +34,48 @@ informative:
   I-D.schrock-agent-operation-continuity:
   I-D.ding-agentproto-verif-exec-contr-reqs:
   I-D.mpsb-agntcy-slim:
+  A2A:
+    title: Agent2Agent Protocol Specification, Version 1.0
+    target: https://a2a-protocol.org/v1.0.0/specification/
+  MCP:
+    title: Model Context Protocol, Revision 2026-07-28, Changelog
+    target: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+    date: 2026-07-28
+  MCP-Transport:
+    title: Model Context Protocol, Revision 2025-11-25, Transport Resumability and Redelivery
+    target: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#resumability-and-redelivery
+    date: 2025-11-25
+  Garg-2026:
+    title: "Re: Revised architecture draft: draft-manyfolks-agentproto-arch-01"
+    author:
+      - ins: A. Garg
+        name: Arjun Garg
+    date: 2026-12-19
+    target: https://mailarchive.ietf.org/arch/msg/agentproto/MTArCTcnFKzRiNwbhQjkQmbBsEQ/
+  Bu-2026:
+    title: "Re: Revised architecture draft: draft-manyfolks-agentproto-arch-01"
+    author:
+      - ins: S. Bu
+        name: Songbo Bu
+    date: 2026-12-24
+    target: https://mailarchive.ietf.org/arch/msg/agentproto/moTp3ndILMKsKbvkvefwV7adOOU/
+  Akhtanin-2026:
+    title: "Re: Revised architecture draft: draft-manyfolks-agentproto-arch-01"
+    author:
+      - ins: A. Akhtanin
+        name: Andrii Akhtanin
+    date: 2026-12-28
+    target: https://mailarchive.ietf.org/arch/msg/agentproto/SBKTz7rSspqxRr-WjI_pTimIAZg/
+  Elekula-2026:
+    title: AGENTPROTO mailing list discussion of independent agents and conflicting commitments
+    author:
+      - ins: Elekula
+    date: 2026-12-27
+    target: https://mailarchive.ietf.org/arch/msg/agentproto/jbw_Pkge6ZwVZBNhYYrDnLcQC2c/
+  Idempotency-Key:
+    title: The Idempotency-Key HTTP Header Field
+    target: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+    rc: Work in Progress, Internet-Draft
 --- abstract
 
 An agentic dialog may cross several protocol and administrative boundaries through a mediator. Following a mediator failure, the upstream dialog can be recovered while the original downstream dialog cannot be recovered or verified. The distinction between continuing the original downstream dialog and establishing a related successor dialog is important for communicating the extent of recovery. This document examines that distinction using A2A, the Model Context Protocol (MCP), and Secure Low-Latency Interactive Messaging (SLIM). It presents an industrial maintenance use case, identifies the information needed to characterize continuity across a protocol translation boundary, and separates dialog continuity from authorization to access previous messages and evidence of an external operation outcome. This document is intended as informational input to the Agent Communication Protocols architecture. It defines no new protocol or application-level execution guarantee.
@@ -42,9 +92,31 @@ This memo examines the interaction of those requirements. A replacement mediator
 
 The contribution of this document is a cross-protocol analysis of what a mediator can reliably report about downstream dialog continuity, with illustrative examples of the information available at each protocol layer. It does not propose a new dialog relationship vocabulary.
 
-# Terminology and Conventions
+# Requirements Language
 
-This document is Informational. The terms in this section are used for analysis, not as new normative protocol fields or requirements.
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
+
+This document is Informational; it does not define new normative protocol requirements.
+
+# Problem Statement and Alignment with AGENTPROTO Goals
+
+The problem addressed in this document is how to characterize recovery across a protocol translation boundary when a mediator becomes unavailable. Re-establishing the upstream exchange alone does not establish whether the same downstream dialog is available, a related successor has been established, or there is insufficient evidence to determine the relationship. This matters for use cases requiring continuity after mediator replacement (B5-2) and correlation across mediated protocol boundaries (B5-3), as described in {{I-D.ietf-agentproto-usecases-requirements}}.
+
+The analysis is intended to inform the candidate architecture {{I-D.manyfolks-agentproto-arch}} by distinguishing protocol-level continuity, authorized access to earlier dialog data, and evidence of the outcome of an external operation. It is not a proposed working-group decision or a specification of application execution semantics.
+
+## Abbreviations
+
+* ACP: Agent Communications Protocol (as used in the candidate IETF architecture)
+* ADID: Agentic Dialog Identifier
+* A2A: Agent2Agent Protocol
+* MCP: Model Context Protocol
+* SLIM: Secure Low-Latency Interactive Messaging
+* HTTP: Hypertext Transfer Protocol
+* WG: Working Group
+
+## Terminology
+
+The terms in this section are used for analysis, not as new normative protocol fields or requirements.
 
 - **Agentic dialog:** an interaction and associated dialog context as described in the candidate AGENTPROTO architecture, independent of any particular transport connection.
 - **ADID:** an Agentic Dialog Identifier in that architecture. A native protocol identifier (such as an A2A context ID) is not automatically an ADID.
@@ -59,13 +131,14 @@ This document is Informational. The terms in this section are used for analysis,
 
 A protocol-level message, context, task, session, and operation can have different identifiers, issuers, scopes, and lifetimes. They are treated separately throughout this document.
 
-# Scope and Non-Goals
+## Scope and Non-Goals
 
 In scope are dialog correlation and recovery across a protocol translation boundary, the meaning of reported continuation after a mediator is replaced, and limits on what can be inferred from native protocol identifiers and signals. Authorization and operation-result availability are considered insofar as they constrain those reports.
 
 This memo does not specify a new credential system, a universal identifier, a receipt or audit format, storage and reconciliation procedures, exactly-once execution, application retry or compensation policy, or how independently authorized agents coordinate concurrent operations. In particular, application state lookup and benchmarking are not proposed as new AGENTPROTO requirements.
 
-# Motivating Use Case: Industrial Maintenance {#use-case}
+# Motivating Use Case: Industrial Maintenance
+{: #use-case}
 
 An industrial monitoring agent detects a condition requiring maintenance. It delegates creation of a maintenance work order to another agent or mediator, which invokes a tool provided by a maintenance management service. The service may create a durable work order before a response is delivered.
 
@@ -84,6 +157,7 @@ An illustrative deployment has an A2A upstream hop and an MCP downstream tool in
         v
   Tool / maintenance service --- durable work order W
 ~~~~~~~~~~
+{: #maintenance-architecture title="Illustrative mediated maintenance architecture"}
 
 Suppose M becomes unavailable after forwarding the request. The replacement M' can re-associate with U. Several downstream situations are possible:
 
@@ -94,15 +168,18 @@ Suppose M becomes unavailable after forwarding the request. The replacement M' c
 
 In an additional variation, M' may receive an authorized progress summary but may no longer be allowed to read the original input. The summary can be useful without granting access to the prior messages. Conversely, establishing that M' can read prior messages does not prove that W was created.
 
+A further variation concerns cancellation. After mediator replacement, the maintenance service may confirm that it has stopped the remaining work, without establishing whether it had already recorded W. This illustrates the distinction raised in the December 28 discussion of Section 6.1.7 ({{Akhtanin-2026}}): a confirmation about future activity is not evidence that no earlier external effect occurred. The outcome remains unresolved in the absence of sufficient authorized evidence, independently of the downstream dialog relationship.
+
 These cases motivate describing recovery at a specific boundary rather than treating a re-established connection or task as evidence of end-to-end continuity.
 
-# Analysis of Recovery Semantics {#recovery}
+# Analysis of Recovery Semantics
+{: #recovery}
 
 ## Independent questions
 
 Three questions arise after mediator replacement:
 
-1. **Dialog relationship:** Has the original downstream dialog been recovered, has a distinct successor been established, or is the relationship unresolved?
+1. **Dialog relationship:** Has the original downstream dialog been recovered, has a distinct successor been established, is the current dialog demonstrably unrelated, or is the relationship unresolved?
 2. **Access:** Is the replacement currently authorized to resolve or receive the particular correlation information or earlier input/output it needs?
 3. **Operation outcome:** Is there sufficient authorized evidence to establish whether the external operation took effect?
 
@@ -136,7 +213,7 @@ These items describe the information needed to interpret a report. They do not p
 
 # Protocol Comparison
 
-The comparison uses A2A 1.0, MCP revision 2026-07-28, and SLIM draft -03 ({{?I-D.mpsb-agntcy-slim}}). These technologies have different roles; SLIM is a messaging substrate, not an alternative to an agent task or tool invocation API. Each row concerns evidence at that layer and not a claim of native AGENTPROTO interoperability.
+The comparison uses A2A 1.0 ({{A2A}}), MCP revision 2026-07-28 ({{MCP}}), and SLIM [draft -03](https://datatracker.ietf.org/doc/html/draft-mpsb-agntcy-slim-03) ({{?I-D.mpsb-agntcy-slim}}). These technologies have different roles; SLIM is a messaging substrate, not an alternative to an agent task or tool invocation API. Each row concerns evidence at that layer and not a claim of native AGENTPROTO interoperability.
 
 | Layer and protocol | Native context or result evidence | Limitation for mediator recovery |
 |---|---|---|
@@ -144,7 +221,7 @@ The comparison uses A2A 1.0, MCP revision 2026-07-28, and SLIM draft -03 ({{?I-D
 | MCP (tool invocation) | A tools/call result, explicit application/server-issued handles if provided, or a negotiated Tasks extension can convey invocation or task state. | The core protocol has no universal cross-call dialog identifier or guarantee of recovering an arbitrary tool effect. Losing the first response may also lose a server-issued reference. |
 | SLIM (messaging substrate) | Session and configured delivery mechanisms can carry interaction traffic and delivery-related evidence. | A resumed session or delivered message is not proof of continuity of the application dialog carried over it, authorization to retrieve earlier payloads, or an external result. |
 
-MCP revision 2026-07-28 removed protocol-level Streamable HTTP sessions and introduced explicit state handles where an application needs cross-call state; its redesigned Tasks facility moved to an extension. Older deployments using MCP 2025-11-25 have different transport replay behavior. Therefore a comparison should pin the revision and negotiated extension or binding rather than assume that all MCP deployments expose equivalent state.
+MCP revision 2026-07-28 removed protocol-level Streamable HTTP sessions and introduced explicit state handles where an application needs cross-call state; its redesigned Tasks facility moved to an extension. Older deployments using MCP 2025-11-25 ({{MCP-Transport}}) have different transport replay behavior. Therefore a comparison should pin the revision and negotiated extension or binding rather than assume that all MCP deployments expose equivalent state.
 
 If MCP has no appropriate downstream dialog abstraction in a particular deployment, D represents context tracked by the mediation layer, if available. The analysis does not manufacture a native MCP dialog or assert that an MCP invocation ID is an ADID. Similarly, an A2A context ID, a task ID and a SLIM session ID refer to their respective protocol constructs, not interchangeable identifiers.
 
@@ -154,21 +231,21 @@ For each mapping, the relevant questions are: who issued the reference, which co
 
 ## Working group requirements and architecture
 
-The WG use-cases and requirements document -01 ({{?I-D.ietf-agentproto-usecases-requirements}}) includes the example of uncertain hotel-booking execution in Section 4.2.3 and resumption requirements B1-6 to B1-8 in Section 4.2.4. It addresses mediator replacement and correlation in B5-2 and B5-3 (Section 4.5.4). This memo uses the latter requirements as its main architectural context, rather than proposing outcome lookup or a general retry mechanism.
+The WG use-cases and requirements document [version -01](https://datatracker.ietf.org/doc/html/draft-ietf-agentproto-usecases-requirements-01) ({{?I-D.ietf-agentproto-usecases-requirements}}) includes the example of uncertain hotel-booking execution in Section 4.2.3 and resumption requirements B1-6 to B1-8 in Section 4.2.4. It addresses mediator replacement and correlation in B5-2 and B5-3 (Section 4.5.4). This memo uses the latter requirements as its main architectural context, rather than proposing outcome lookup or a general retry mechanism.
 
-The candidate architecture -01 ({{?I-D.manyfolks-agentproto-arch}}) provides a persistent ADID abstraction in Section 6.1.1 and illustrative typed relationships in Section 6.1.2. It also addresses lifecycle management (6.1.3), recovery (6.1.5), and delegation (6.2). Typed relationships represent correlation, not authority to resolve another dialog. The architecture is an individual Internet-Draft, not an adopted WG architecture at the time of this analysis.
+The candidate architecture [version -01](https://datatracker.ietf.org/doc/html/draft-manyfolks-agentproto-arch-01) ({{?I-D.manyfolks-agentproto-arch}}) provides a persistent ADID abstraction in Section 6.1.1 and illustrative typed relationships in Section 6.1.2. It also addresses lifecycle management (6.1.3), recovery (6.1.5), and delegation (6.2). Typed relationships represent correlation, not authority to resolve another dialog. The architecture is an individual Internet-Draft, not an adopted WG architecture at the time of this analysis.
 
-The December 19 discussion by Arjun Garg already identifies the case of replacement-mediator recovery on one side without continuation on the other. The December 24 patch proposed by Songbo Bu addresses authorization to disclose earlier input/output to a new client instance in Section 6.1.5; its local example allows continued work and receipt of a summary without access to the original input. These are contributor proposals and not adopted text. This memo builds on these ideas by examining what native protocol evidence can support a same-versus-successor distinction at a translation boundary, including the unresolved case.
+The December 19 discussion by Arjun Garg ({{Garg-2026}}) already identifies the case of replacement-mediator recovery on one side without continuation on the other. The December 24 patch proposed by Songbo Bu ({{Bu-2026}}) addresses authorization to disclose earlier input/output to a new client instance in Section 6.1.5; its local example allows continued work and receipt of a summary without access to the original input. These are contributor proposals and not adopted text. This memo builds on these ideas by examining what native protocol evidence can support a same-versus-successor distinction at a translation boundary, including the unresolved case.
 
 ## Related individual Internet-Drafts
 
-{{?I-D.elekula-agentproto-linked-dialog}} considers privacy-preserving verification of relationships between dialogs across trust boundaries. It is closely related to correlation evidence. This memo does not define a competing verification mechanism.
+{{?I-D.elekula-agentproto-linked-dialog}} ([version -02](https://datatracker.ietf.org/doc/html/draft-elekula-agentproto-linked-dialog-02)) considers privacy-preserving verification of relationships between dialogs across trust boundaries. It is closely related to correlation evidence. This memo does not define a competing verification mechanism.
 
-{{?I-D.schrock-agent-operation-continuity}} considers stable operation occurrence identity and unresolved provider outcomes when an executor is replaced. Its synthetic recovery cases distinguish failure before provider entry from failure after entry and before acknowledgement. Provider entry is not itself proof of a committed effect. This work addresses application-operation continuity; the present memo focuses on dialog correlation across a mediation boundary instead.
+{{?I-D.schrock-agent-operation-continuity}} ([version -00](https://datatracker.ietf.org/doc/html/draft-schrock-agent-operation-continuity-00)) considers stable operation occurrence identity and unresolved provider outcomes when an executor is replaced. Its synthetic recovery cases distinguish failure before provider entry from failure after entry and before acknowledgement. Provider entry is not itself proof of a committed effect. This work addresses application-operation continuity; the present memo focuses on dialog correlation across a mediation boundary instead.
 
-{{?I-D.ding-agentproto-verif-exec-contr-reqs}} considers attenuation of delegated capabilities, evidence about tool responses, and failure and termination semantics. That work provides related context for interpreting operation evidence, rather than motivation to introduce another application-result contract here.
+{{?I-D.ding-agentproto-verif-exec-contr-reqs}} ([version -00](https://datatracker.ietf.org/doc/html/draft-ding-agentproto-verif-exec-contr-reqs-00)) considers attenuation of delegated capabilities, evidence about tool responses, and failure and termination semantics. That work provides related context for interpreting operation evidence, rather than motivation to introduce another application-result contract here.
 
-Other individual proposals explore mailbox receipts, MCP transport bindings and coordinated reservations. In particular, the December 27 discussion of independently authorized reservation agents highlights that a per-operation deduplication guarantee cannot ensure one commitment per user intent across different requests. This is a separate coordination problem and remains outside the scope of this memo.
+Other individual proposals explore mailbox receipts, MCP transport bindings and coordinated reservations. In particular, the December 27 discussion of independently authorized reservation agents ({{Elekula-2026}}) highlights that a per-operation deduplication guarantee cannot ensure one commitment per user intent across different requests. This is a separate coordination problem and remains outside the scope of this memo.
 
 ## Candidate architectural clarification
 
@@ -178,14 +255,14 @@ The following text is offered for consideration in the recovery discussion (Sect
 
 This is proposed explanatory text, not an assertion that the WG has accepted it. The proposal does not add a relationship type or require disclosure of previous messages. It leaves the representation of authorized evidence and the mapping to native protocol contexts for further architectural and protocol-design discussion.
 
-# Relevant RFCs and Their Limits
+# Applicability of Existing IETF Work
 
 - {{?RFC9000}} describes the QUIC transport, including connection migration. Transport continuity is not proof of agentic dialog continuity.
 - {{?RFC9110}}, Sections 9.2.2 and 15.3.3, provides the HTTP framework for idempotent methods and accepted-but-not-completed requests. These semantics do not establish the external effect of an arbitrary tool invocation or make retries safe.
 - {{?RFC8693}} and {{?RFC9700}} provide relevant OAuth token exchange and security considerations when access is scoped or delegated. Current authorization to retrieve information and evidence of a past operation are different questions.
 - {{?RFC9111}} and {{?RFC7662}} provide relevant precedents for HTTP cache validity and checking token activity. They do not make a previously valid response current or automatically authorize its reuse across principals.
 
-The HTTP Idempotency-Key header work is an Internet-Draft, not an RFC, and is relevant to the separate problem of application-operation deduplication.
+The HTTP Idempotency-Key header work ({{Idempotency-Key}}) is an Internet-Draft, not an RFC, and is relevant to the separate problem of application-operation deduplication.
 
 # Illustrative Validation Scenarios (Informative)
 
@@ -200,6 +277,10 @@ A controlled service record could distinguish an action that committed from one 
 - When a native protocol has no equivalent dialog abstraction, how should the mediator express the boundary of what was actually recovered?
 - How can a receiver distinguish incomplete verification from a failed relationship check without leaking information it is not entitled to access?
 
+# IANA Considerations
+
+This document has no IANA actions.
+
 # Security Considerations
 
 Recovery can cross instance and administrative boundaries. Authentication of an instance as belonging to an agent or service does not by itself establish the instance's authorization for a specific dialog or for access to previous messages. The scope and provenance of references and relationships need consideration when reported across domains. A recipient unable to verify an association cannot treat it as established.
@@ -212,26 +293,19 @@ An application may separately protect against repeated external effects. Recover
 
 Persistent references and relationship metadata enable correlation across interactions and may reveal sensitive associations. Information exposed during recovery should be limited to what is needed and permitted for the specific purpose. In particular, permission to receive a status summary does not necessarily permit disclosure of earlier input, output or upstream identifiers. A mediator should avoid revealing the existence of restricted contexts to unauthorized parties; an externally visible unresolved status may be more appropriate than a detailed explanation.
 
-# IANA Considerations
-
-This document has no IANA actions.
-
 --- back
 
-# Additional References and Protocol Versions
-
-The versions used in the analysis are explicitly listed to avoid conflating protocol revisions:
-
-- [A2A 1.0 specification](https://a2a-protocol.org/v1.0.0/specification/), especially task retrieval, subscription, idempotency and context semantics.
-- [MCP 2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog) and [MCP 2025-11-25 transport replay](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#resumability-and-redelivery).
-- [SLIM -03](https://datatracker.ietf.org/doc/html/draft-mpsb-agntcy-slim-03).
-- [AGENTPROTO use cases -01](https://datatracker.ietf.org/doc/html/draft-ietf-agentproto-usecases-requirements-01), [candidate architecture -01](https://datatracker.ietf.org/doc/html/draft-manyfolks-agentproto-arch-01).
-- [Linked Dialog -02](https://datatracker.ietf.org/doc/html/draft-elekula-agentproto-linked-dialog-02), [Operation Continuity -00](https://datatracker.ietf.org/doc/html/draft-schrock-agent-operation-continuity-00), [Verifiable Contracts -00](https://datatracker.ietf.org/doc/html/draft-ding-agentproto-verif-exec-contr-reqs-00).
-- [Garg, mediator replacement, December 19, 2026](https://mailarchive.ietf.org/arch/msg/agentproto/MTArCTcnFKzRiNwbhQjkQmbBsEQ/).
-- [Bu, proposed Section 6.1.5 patch, December 24, 2026](https://mailarchive.ietf.org/arch/msg/agentproto/moTp3ndILMKsKbvkvefwV7adOOU/).
-- [Elekula, independent agents and conflicting commitments, December 27, 2026](https://mailarchive.ietf.org/arch/msg/agentproto/jbw_Pkge6ZwVZBNhYYrDnLcQC2c/).
-- [HTTP Idempotency-Key Internet-Draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/).
-
-# Acknowledgments
+# Acknowledgements
+{:unnumbered}
 
 The author thanks the participants in the AGENTPROTO discussions for their contributions on mediator recovery, dialog relationships, and authorization. The proposals cited here remain their respective contributors' work.
+
+# Change Log
+
+Since the initial working copy (unsubmitted -00):
+
+* Established the problem statement and scope for mediated dialog recovery.
+* Organized terminology, abbreviations, related IETF work, and illustrative validation scenarios.
+* Aligned the document structure with the author's prior CNI Internet-Draft.
+
+This change log is intended to be removed before publication as an RFC.
